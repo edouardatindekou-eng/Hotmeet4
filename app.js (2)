@@ -1,0 +1,675 @@
+// hotmeet - Main Application
+let currentUser = null;
+let currentCardIndex = 0;
+let filteredUsers = [...USERS_DB];
+let activeChatId = null;
+
+// Init
+document.addEventListener('DOMContentLoaded', () => {
+  loadUser();
+  initRouter();
+  renderOnlineUsers();
+  updateNav();
+  loadDiscovery();
+  updateCounters();
+  
+  // Set city options
+  const stateSelect = document.getElementById('filterState');
+  stateSelect.addEventListener('change', updateCityFilter);
+  
+  // Check daily reset
+  checkDailyReset();
+});
+
+function loadUser() {
+  const saved = localStorage.getItem('hotmeet_user');
+  if (saved) {
+    currentUser = JSON.parse(saved);
+    // Initialize user data if missing
+    if (!currentUser.likesToday) currentUser.likesToday = 0;
+    if (!currentUser.messagesToday) currentUser.messagesToday = 0;
+    if (!currentUser.matches) currentUser.matches = [];
+    if (!currentUser.liked) currentUser.liked = [];
+    if (!currentUser.likedBy) currentUser.likedBy = [3,5,8]; // demo
+  }
+}
+
+function saveUser() {
+  if (currentUser) {
+    localStorage.setItem('hotmeet_user', JSON.stringify(currentUser));
+  }
+}
+
+function checkDailyReset() {
+  const lastReset = localStorage.getItem('hotmeet_reset');
+  const today = new Date().toDateString();
+  if (lastReset !== today) {
+    if (currentUser) {
+      currentUser.likesToday = 0;
+      currentUser.messagesToday = 0;
+      saveUser();
+    }
+    localStorage.setItem('hotmeet_reset', today);
+  }
+}
+
+// Router
+function initRouter() {
+  window.addEventListener('hashchange', handleRoute);
+  handleRoute();
+}
+
+function handleRoute() {
+  const hash = window.location.hash.replace('#', '') || 'home';
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav a').forEach(a => a.classList.remove('active'));
+  
+  const page = document.getElementById(`page-${hash}`);
+  if (page) page.classList.add('active');
+  
+  const navLink = document.querySelector(`nav a[data-nav="${hash}"]`);
+  if (navLink) navLink.classList.add('active');
+  
+  // Load page data
+  if (hash === 'discovery') loadDiscovery();
+  if (hash === 'matches') loadMatches();
+  if (hash === 'messages') loadMessages();
+  if (hash === 'profile') loadProfile();
+  
+  toggleMenu(false);
+  window.scrollTo(0,0);
+}
+
+function navigate(page) {
+  window.location.hash = page;
+}
+
+function toggleMenu(force) {
+  const menu = document.getElementById('menu');
+  if (force === false) {
+    menu.classList.remove('active');
+  } else {
+    menu.classList.toggle('active');
+  }
+}
+
+// Online Users
+function renderOnlineUsers() {
+  const container = document.getElementById('onlineUsers');
+  const online = USERS_DB.filter(u => u.online).slice(0, 8);
+  container.innerHTML = online.map(u => `
+    <div class="online-user" onclick="openChatFromOnline(${u.id})">
+      <img src="${u.photos[0]}" alt="${u.name}">
+      <span>${u.name}, ${u.age}</span>
+      <div class="online-dot"></div>
+    </div>
+  `).join('');
+}
+
+function openChatFromOnline(id) {
+  if (!currentUser) return navigate('auth');
+  const user = USERS_DB.find(u => u.id === id);
+  if (!currentUser.matches.includes(id)) {
+    currentUser.matches.push(id);
+    saveUser();
+  }
+  navigate('messages');
+  setTimeout(() => openChat(id), 100);
+}
+
+// Auth
+function switchAuth(type) {
+  document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('signupForm').style.display = type === 'signup' ? 'block' : 'none';
+  document.getElementById('loginForm').style.display = type === 'login' ? 'block' : 'none';
+}
+
+function handleSignup(e) {
+  e.preventDefault();
+  const user = {
+    id: Date.now(),
+    name: document.getElementById('suName').value,
+    email: document.getElementById('suEmail').value,
+    password: document.getElementById('suPass').value,
+    age: parseInt(document.getElementById('suAge').value),
+    state: document.getElementById('suState').value,
+    city: document.getElementById('suCity').value,
+    verified: false,
+    premium: false,
+    likesToday: 0,
+    messagesToday: 0,
+    matches: [],
+    liked: [],
+    likedBy: [],
+    photos: ["https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=600"],
+    bio: "New to hotmeet!"
+  };
+  
+  // Simulate email verification
+  const code = Math.floor(100000 + Math.random() * 900000);
+  sessionStorage.setItem('pendingUser', JSON.stringify(user));
+  sessionStorage.setItem('verifyCode', code);
+  
+  document.getElementById('verifyEmail').textContent = user.email;
+  document.getElementById('demoCode').textContent = code;
+  document.getElementById('verifyModal').classList.add('active');
+}
+
+function verifyEmail() {
+  const input = document.getElementById('verifyCode').value;
+  const code = sessionStorage.getItem('verifyCode');
+  
+  if (input === code) {
+    currentUser = JSON.parse(sessionStorage.getItem('pendingUser'));
+    currentUser.verified = true;
+    saveUser();
+    closeModal('verifyModal');
+    updateNav();
+    showAd();
+    setTimeout(() => navigate('discovery'), 500);
+  } else {
+    alert('Invalid code. Try again.');
+  }
+}
+
+function handleLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('liEmail').value;
+  const pass = document.getElementById('liPass').value;
+  
+  // Demo login - accept any
+  if (currentUser && currentUser.email === email) {
+    updateNav();
+    navigate('discovery');
+  } else {
+    // Create demo user
+    currentUser = {
+      id: 999,
+      name: "Demo User",
+      email,
+      verified: true,
+      premium: false,
+      likesToday: 0,
+      messagesToday: 0,
+      matches: [1,2],
+      liked: [1],
+      likedBy: [3,5,8,11],
+      age: 28,
+      city: "San Francisco",
+      state: "California",
+      photos: ["https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600"],
+      bio: "Demo account"
+    };
+    saveUser();
+    updateNav();
+    navigate('discovery');
+  }
+}
+
+function logout() {
+  currentUser = null;
+  localStorage.removeItem('hotmeet_user');
+  updateNav();
+  navigate('home');
+}
+
+function updateNav() {
+  const authLink = document.getElementById('authLink');
+  const logoutLink = document.getElementById('logoutLink');
+  
+  if (currentUser) {
+    authLink.textContent = currentUser.name.split(' ')[0];
+    authLink.href = '#profile';
+    logoutLink.style.display = 'block';
+  } else {
+    authLink.textContent = 'Sign Up';
+    authLink.href = '#auth';
+    logoutLink.style.display = 'none';
+  }
+}
+
+// Discovery
+function loadDiscovery() {
+  if (!currentUser) {
+    document.getElementById('cardStack').innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:center;height:100%;text-align:center;padding:40px">
+        <div>
+          <h3>Sign up to start discovering</h3>
+          <p style="color:var(--gray-500);margin:16px 0">Join 2M+ Americans finding their spark</p>
+          <button class="btn-primary" onclick="navigate('auth')">Create Free Account</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+  
+  currentCardIndex = 0;
+  renderCard();
+}
+
+function renderCard() {
+  const stack = document.getElementById('cardStack');
+  const user = filteredUsers[currentCardIndex];
+  
+  if (!user || currentUser.liked.includes(user.id)) {
+    currentCardIndex++;
+    if (currentCardIndex >= filteredUsers.length) {
+      stack.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;text-align:center"><div><h3>No more profiles</h3><p style="color:var(--gray-500)">Check back tomorrow!</p></div></div>`;
+      return;
+    }
+    return renderCard();
+  }
+  
+  stack.innerHTML = `
+    <div class="profile-card" id="currentCard">
+      <div class="card-photos">
+        <img src="${user.photos[0]}" id="cardPhoto" alt="">
+        <div class="photo-dots">${user.photos.map((_,i) => `<div class="dot ${i===0?'active':''}"></div>`).join('')}</div>
+        <div class="photo-nav">
+          <div onclick="prevPhoto()"></div>
+          <div onclick="nextPhoto()"></div>
+        </div>
+      </div>
+      <div class="card-details">
+        <div class="card-top">
+          <div class="card-name">${user.name}<span class="age">${user.age}</span></div>
+          ${user.premium ? '<div class="verified-badge">✓ Premium</div>' : '<div class="verified-badge">✓ Verified</div>'}
+        </div>
+        <div class="card-location">📍 ${user.city}, ${user.state}</div>
+        <div class="card-bio">${user.bio}</div>
+        <div class="card-actions">
+          <button class="card-btn" onclick="viewProfile(${user.id})">View Profile</button>
+          <button class="card-btn primary" onclick="messageUser(${user.id})">Message</button>
+        </div>
+      </div>
+    </div>
+  `;
+  
+  // Add swipe
+  addSwipeListeners();
+}
+
+let currentPhotoIndex = 0;
+function nextPhoto() {
+  const user = filteredUsers[currentCardIndex];
+  currentPhotoIndex = (currentPhotoIndex + 1) % user.photos.length;
+  updatePhoto();
+}
+function prevPhoto() {
+  const user = filteredUsers[currentCardIndex];
+  currentPhotoIndex = (currentPhotoIndex - 1 + user.photos.length) % user.photos.length;
+  updatePhoto();
+}
+function updatePhoto() {
+  document.getElementById('cardPhoto').src = filteredUsers[currentCardIndex].photos[currentPhotoIndex];
+  document.querySelectorAll('.dot').forEach((d,i) => d.classList.toggle('active', i === currentPhotoIndex));
+}
+
+function addSwipeListeners() {
+  const card = document.getElementById('currentCard');
+  if (!card) return;
+  
+  let startX = 0;
+  card.addEventListener('touchstart', e => startX = e.touches[0].clientX);
+  card.addEventListener('touchend', e => {
+    const diff = e.changedTouches[0].clientX - startX;
+    if (diff > 100) skipProfile();
+    if (diff < -100) likeProfile();
+  });
+}
+
+function likeProfile() {
+  if (!currentUser) return navigate('auth');
+  
+  if (!currentUser.premium && currentUser.likesToday >= 10) {
+    showPremiumModal("You've used all 10 free likes today");
+    return;
+  }
+  
+  const user = filteredUsers[currentCardIndex];
+  currentUser.liked.push(user.id);
+  currentUser.likesToday++;
+  
+  // Check for match (30% chance for demo)
+  if (Math.random() > 0.7 || user.id === 1) {
+    currentUser.matches.push(user.id);
+    setTimeout(() => {
+      alert(`🎉 It's a match with ${user.name}!`);
+    }, 300);
+  }
+  
+  saveUser();
+  updateCounters();
+  animateCard('right');
+  setTimeout(() => {
+    currentCardIndex++;
+    currentPhotoIndex = 0;
+    renderCard();
+  }, 300);
+}
+
+function skipProfile() {
+  animateCard('left');
+  setTimeout(() => {
+    currentCardIndex++;
+    currentPhotoIndex = 0;
+    renderCard();
+  }, 300);
+}
+
+function animateCard(direction) {
+  const card = document.getElementById('currentCard');
+  if (card) {
+    card.style.transform = `translateX(${direction === 'right' ? '120%' : '-120%'}) rotate(${direction === 'right' ? '20deg' : '-20deg'})`;
+    card.style.opacity = '0';
+  }
+}
+
+function applyFilters() {
+  const state = document.getElementById('filterState').value;
+  const city = document.getElementById('filterCity').value;
+  
+  filteredUsers = USERS_DB.filter(u => {
+    if (state && u.state !== state) return false;
+    if (city && u.city !== city) return false;
+    return true;
+  });
+  
+  currentCardIndex = 0;
+  renderCard();
+}
+
+function updateCityFilter() {
+  const state = document.getElementById('filterState').value;
+  const citySelect = document.getElementById('filterCity');
+  citySelect.innerHTML = '<option value="">All Cities</option>';
+  
+  if (state && CITIES_BY_STATE[state]) {
+    CITIES_BY_STATE[state].forEach(city => {
+      citySelect.innerHTML += `<option>${city}</option>`;
+    });
+  }
+}
+
+function updateCounters() {
+  if (!currentUser) return;
+  const likesLeft = currentUser.premium ? '∞' : Math.max(0, 10 - currentUser.likesToday);
+  const msgsLeft = currentUser.premium ? '∞' : Math.max(0, 2 - currentUser.messagesToday);
+  
+  document.getElementById('likesLeft').textContent = `${likesLeft} likes left today`;
+  document.getElementById('messagesLeft').textContent = `${msgsLeft} messages left today`;
+  document.getElementById('msgCount').textContent = `${msgsLeft} left`;
+}
+
+// Matches
+function loadMatches() {
+  if (!currentUser) return navigate('auth');
+  switchMatchTab('matches');
+}
+
+function switchMatchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  event?.target.classList.add('active');
+  
+  const matchesGrid = document.getElementById('matchesGrid');
+  const likedGrid = document.getElementById('likedGrid');
+  
+  if (tab === 'matches') {
+    matchesGrid.style.display = 'grid';
+    likedGrid.style.display = 'none';
+    
+    const matches = USERS_DB.filter(u => currentUser.matches.includes(u.id));
+    matchesGrid.innerHTML = matches.map(u => `
+      <div class="match-card" onclick="openChat(${u.id})">
+        <img src="${u.photos[0]}" alt="">
+        <div class="match-info">
+          <div class="match-name">${u.name}, ${u.age}</div>
+          <div class="match-location">${u.city}, ${u.state}</div>
+        </div>
+      </div>
+    `).join('') || '<p style="grid-column:1/-1;text-align:center;color:var(--gray-500);padding:40px">No matches yet. Keep discovering!</p>';
+  } else {
+    matchesGrid.style.display = 'none';
+    likedGrid.style.display = 'grid';
+    
+    const likedBy = USERS_DB.filter(u => currentUser.likedBy.includes(u.id));
+    const isPremium = currentUser.premium;
+    
+    likedGrid.innerHTML = likedBy.map(u => `
+      <div class="match-card ${!isPremium ? 'blurred' : ''}" onclick="${isPremium ? `viewProfile(${u.id})` : 'showPremiumModal(\'See who likes you\')'}">
+        <img src="${u.photos[0]}" alt="">
+        <div class="match-info">
+          <div class="match-name">${isPremium ? u.name : '••••'}, ${isPremium ? u.age : '••'}</div>
+          <div class="match-location">${isPremium ? `${u.city}, ${u.state}` : 'Premium only'}</div>
+        </div>
+        ${!isPremium ? `<div class="blur-overlay"><div class="lock">🔒</div><button>Unlock</button></div>` : ''}
+      </div>
+    `).join('');
+  }
+}
+
+// Messages
+function loadMessages() {
+  if (!currentUser) return navigate('auth');
+  
+  const list = document.getElementById('conversationsList');
+  const matches = USERS_DB.filter(u => currentUser.matches.includes(u.id));
+  
+  list.innerHTML = matches.map(u => `
+    <div class="convo-item" onclick="openChat(${u.id})" data-id="${u.id}">
+      <img src="${u.photos[0]}" alt="">
+      <div class="convo-info">
+        <div class="convo-name">${u.name}</div>
+        <div class="convo-preview">Tap to start chatting</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function openChat(userId) {
+  activeChatId = userId;
+  const user = USERS_DB.find(u => u.id === userId);
+  
+  document.querySelectorAll('.convo-item').forEach(i => i.classList.remove('active'));
+  document.querySelector(`.convo-item[data-id="${userId}"]`)?.classList.add('active');
+  
+  const chatMain = document.getElementById('chatMain');
+  chatMain.innerHTML = `
+    <div class="chat-header">
+      <span class="back-btn" onclick="closeChat()">‹</span>
+      <img src="${user.photos[0]}" alt="">
+      <div>
+        <div style="font-weight:600">${user.name}</div>
+        <div style="font-size:13px;color:var(--gray-500)">${user.online ? 'Online now' : 'Active recently'}</div>
+      </div>
+    </div>
+    <div class="chat-messages" id="chatMessages">
+      <div class="message them">Hey! Thanks for the like 😊</div>
+      <div class="message them">How's your day going?</div>
+    </div>
+    <div class="chat-input">
+      <input type="text" id="messageInput" placeholder="Type a message..." onkeypress="if(event.key==='Enter')sendMessage()">
+      <button onclick="sendMessage()">➤</button>
+    </div>
+  `;
+  
+  document.getElementById('chatSidebar').classList.remove('active');
+  document.getElementById('messageInput').focus();
+}
+
+function closeChat() {
+  document.getElementById('chatSidebar').classList.add('active');
+  document.getElementById('chatMain').innerHTML = `<div class="chat-empty"><div class="empty-icon">💬</div><h3>Select a conversation</h3></div>`;
+}
+
+function sendMessage() {
+  if (!currentUser) return;
+  
+  if (!currentUser.premium && currentUser.messagesToday >= 2) {
+    showPremiumModal("You've used your 2 free messages today");
+    return;
+  }
+  
+  const input = document.getElementById('messageInput');
+  const text = input.value.trim();
+  if (!text) return;
+  
+  const messages = document.getElementById('chatMessages');
+  messages.innerHTML += `<div class="message me">${text}</div>`;
+  input.value = '';
+  messages.scrollTop = messages.scrollHeight;
+  
+  currentUser.messagesToday++;
+  saveUser();
+  updateCounters();
+  
+  // Auto reply
+  setTimeout(() => {
+    messages.innerHTML += `<div class="message them">That's great! Tell me more 😄</div>`;
+    messages.scrollTop = messages.scrollHeight;
+  }, 1000);
+  
+  // Show ad for free users after 1st message
+  if (!currentUser.premium && currentUser.messagesToday === 1) {
+    setTimeout(showAd, 2000);
+  }
+}
+
+function messageUser(id) {
+  if (!currentUser) return navigate('auth');
+  if (!currentUser.matches.includes(id)) {
+    currentUser.matches.push(id);
+    saveUser();
+  }
+  navigate('messages');
+  setTimeout(() => openChat(id), 200);
+}
+
+// Profile
+function loadProfile() {
+  if (!currentUser) return navigate('auth');
+  
+  const container = document.getElementById('profileContainer');
+  const user = currentUser;
+  
+  container.innerHTML = `
+    <div class="profile-card-full">
+      <div class="profile-photos">
+        ${user.photos.slice(0,4).map(p => `<img src="${p}" alt="">`).join('')}
+        ${Array(4 - user.photos.length).fill(0).map(() => `<img src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=600" style="opacity:0.3" alt="">`).join('')}
+      </div>
+      <div class="profile-info">
+        <div class="profile-top">
+          <div>
+            <div class="profile-name">${user.name}, ${user.age}</div>
+            <div class="profile-meta">
+              <span>📍 ${user.city}, ${user.state}</span>
+              <span>✓ Email Verified</span>
+              ${user.premium ? '<span style="color:var(--premium)">★ Premium</span>' : ''}
+            </div>
+          </div>
+          <button class="btn-secondary" onclick="logout()">Edit Profile</button>
+        </div>
+        <div class="profile-bio">${user.bio}</div>
+        <div class="profile-actions">
+          <button class="card-btn primary" onclick="navigate('discovery')">Find Matches</button>
+          <button class="card-btn" onclick="navigate('premium')">${user.premium ? 'Manage Premium' : 'Go Premium'}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function viewProfile(id) {
+  const user = USERS_DB.find(u => u.id === id);
+  if (!user) return;
+  
+  // Temporarily show in profile page
+  currentUser.viewingProfile = user;
+  navigate('profile');
+  const container = document.getElementById('profileContainer');
+  container.innerHTML = `
+    <div class="profile-card-full">
+      <div class="profile-photos">
+        ${user.photos.map(p => `<img src="${p}" alt="">`).join('')}
+      </div>
+      <div class="profile-info">
+        <div class="profile-top">
+          <div>
+            <div class="profile-name">${user.name}, ${user.age} ${user.premium ? '<span style="color:var(--premium);font-size:20px">★</span>' : ''}</div>
+            <div class="profile-meta">
+              <span>📍 ${user.city}, ${user.state}</span>
+              <span>✓ Verified</span>
+            </div>
+          </div>
+        </div>
+        <div class="profile-bio">${user.bio}</div>
+        <div class="profile-actions">
+          <button class="card-btn" onclick="skipProfile(); navigate('discovery')">Skip</button>
+          <button class="card-btn" onclick="likeProfile(); navigate('discovery')">Like ♥</button>
+          <button class="card-btn primary" onclick="messageUser(${user.id})">Message</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// Premium
+function showPremiumModal(reason) {
+  document.getElementById('premiumReason').textContent = reason;
+  document.getElementById('premiumModal').classList.add('active');
+}
+
+function startCheckout() {
+  if (!currentUser) return navigate('auth');
+  
+  // Simulate Stripe checkout
+  const confirmed = confirm('Demo Checkout\n\nPremium Monthly - $9.99\n\nIn production, this would open Stripe for ID verification.\n\nProceed with demo upgrade?');
+  
+  if (confirmed) {
+    currentUser.premium = true;
+    currentUser.likesToday = 0;
+    currentUser.messagesToday = 0;
+    saveUser();
+    updateCounters();
+    alert('🎉 Welcome to Premium! Your profile is now verified and you have unlimited likes & messages.');
+    navigate('discovery');
+  }
+}
+
+// Ads
+function showAd() {
+  if (currentUser?.premium && Math.random() > 0.3) return; // Premium sees fewer ads
+  
+  const modal = document.getElementById('adModal');
+  modal.classList.add('active');
+  
+  let count = 5;
+  const timer = document.getElementById('adTimer');
+  const skip = document.getElementById('skipAd');
+  
+  const interval = setInterval(() => {
+    count--;
+    timer.textContent = count;
+    skip.textContent = `Skip in ${count}s`;
+    
+    if (count <= 0) {
+      clearInterval(interval);
+      skip.disabled = false;
+      skip.textContent = 'Skip Ad';
+      skip.onclick = () => closeModal('adModal');
+    }
+  }, 1000);
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('active');
+}
+
+// Close modals on outside click
+window.onclick = (e) => {
+  if (e.target.classList.contains('modal')) {
+    e.target.classList.remove('active');
+  }
+};

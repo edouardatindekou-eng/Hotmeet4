@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>hotmeet — Find Your Spark in the US</title>
+    <meta name="description" content="Premium American dating platform. Meet verified singles across the US.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+</head>
+<body>
+    <!-- Online Users Bar -->
+    <div class="online-bar" id="onlineBar">
+        <div class="online-container">
+            <span class="online-label">Online Now:</span>
+            <div class="online-users" id="onlineUsers"></div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header>
+        <div class="header-container">
+            <div class="logo" onclick="navigate('home')">
+                <img src="assets/logo.svg" alt="hotmeet" height="32">
+                <span>hotmeet</span>
+            </div>
+            
+            <div class="menu-btn" onclick="toggleMenu()">☰</div>
+            
+            <nav id="menu">
+                <a href="#home" data-nav="home">Home</a>
+                <a href="#discovery" data-nav="discovery">Discovery</a>
+                <a href="#matches" data-nav="matches">Matches</a>
+                <a href="#messages" data-nav="messages">Messages</a>
+                <a href="#profile" data-nav="profile">Profile</a>
+                <a href="#premium" data-nav="premium" class="premium-link">Go Premium</a>
+                <a href="#auth" data-nav="auth" id="authLink">Sign Up</a>
+                <a href="#" id="logoutLink" style="display:none" onclick="logout()">Logout</a>
+            </nav>
+        </div>
+    </header>
+
+    <main id="app">
+        <!-- HOME PAGE -->
+        <section id="page-home" class="page active">
+            <div class="hero">
+                <div class="hero-content">
+                    <h1>Find Your Spark<br>in the USA</h1>
+                    <p>The premium dating experience trusted by 2M+ Americans. Verified profiles, real connections.</p>
+                    <div class="hero-cta">
+                        <button class="btn-primary" onclick="navigate('auth')">Create Free Account</button>
+                        <button class="btn-secondary" onclick="navigate('discovery')">Find Matches</button>
+                    </div>
+                    <div class="trust-badges">
+                        <span>✓ Email Verified</span>
+                        <span>✓ US Based</span>
+                        <span>✓ 100% Secure</span>
+                    </div>
+                </div>
+                <div class="hero-cards">
+                    <div class="preview-card card-1">
+                        <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400" alt="">
+                        <div class="card-info"><strong>Jessica, 26</strong><span>Miami, FL</span></div>
+                    </div>
+                    <div class="preview-card card-2">
+                        <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400" alt="">
+                        <div class="card-info"><strong>Ryan, 29</strong><span>Los Angeles, CA</span></div>
+                    </div>
+                    <div class="preview-card card-3">
+                        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400" alt="">
+                        <div class="card-info"><strong>Ashley, 24</strong><span>New York, NY</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="features">
+                <div class="feature">
+                    <div class="feature-icon">❤️</div>
+                    <h3>Smart Matching</h3>
+                    <p>AI-powered discovery across all 50 states</p>
+                </div>
+                <div class="feature">
+                    <div class="feature-icon">✓</div>
+                    <h3>Verified Profiles</h3>
+                    <p>Email verification required for all members</p>
+                </div>
+                <div class="feature">
+                    <div class="feature-icon">💬</div>
+                    <h3>Real Chat</h3>
+                    <p>Instant messaging with your matches</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- DISCOVERY PAGE -->
+        <section id="page-discovery" class="page">
+            <div class="page-header">
+                <h2>Discovery</h2>
+                <div class="filters">
+                    <select id="filterState" onchange="applyFilters()">
+                        <option value="">All States</option>
+                        <option>California</option><option>Florida</option><option>New York</option>
+                        <option>Texas</option><option>Illinois</option><option>Georgia</option>
+                    </select>
+                    <select id="filterCity" onchange="applyFilters()">
+                        <option value="">All Cities</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="discovery-container">
+                <div class="usage-counter">
+                    <span id="likesLeft">10 likes left today</span> • 
+                    <span id="messagesLeft">2 messages left today</span>
+                </div>
+                
+                <div class="card-stack" id="cardStack">
+                    <!-- Cards injected by JS -->
+                </div>
+                
+                <div class="action-buttons">
+                    <button class="btn-skip" onclick="skipProfile()" aria-label="Skip">✕</button>
+                    <button class="btn-like" onclick="likeProfile()" aria-label="Like">♥</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- MATCHES PAGE -->
+        <section id="page-matches" class="page">
+            <div class="page-header">
+                <h2>Your Matches</h2>
+                <div class="tabs">
+                    <button class="tab active" onclick="switchMatchTab('matches')">Matches</button>
+                    <button class="tab" onclick="switchMatchTab('liked')">Who Liked You</button>
+                </div>
+            </div>
+            
+            <div id="matchesGrid" class="matches-grid"></div>
+            <div id="likedGrid" class="matches-grid" style="display:none"></div>
+        </section>
+
+        <!-- MESSAGES PAGE -->
+        <section id="page-messages" class="page full-height">
+            <div class="chat-container">
+                <div class="chat-sidebar" id="chatSidebar">
+                    <div class="sidebar-header">
+                        <h3>Messages</h3>
+                        <span class="msg-count" id="msgCount">2 left</span>
+                    </div>
+                    <div class="conversations" id="conversationsList"></div>
+                </div>
+                <div class="chat-main" id="chatMain">
+                    <div class="chat-empty">
+                        <div class="empty-icon">💬</div>
+                        <h3>Select a conversation</h3>
+                        <p>Choose from your matches to start chatting</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PROFILE PAGE -->
+        <section id="page-profile" class="page">
+            <div class="profile-container" id="profileContainer"></div>
+        </section>
+
+        <!-- PREMIUM PAGE -->
+        <section id="page-premium" class="page">
+            <div class="premium-hero">
+                <span class="premium-badge">PREMIUM</span>
+                <h1>Unlock Unlimited Sparks</h1>
+                <p>Join 500,000+ Premium members finding love faster</p>
+                
+                <div class="pricing-cards">
+                    <div class="price-card featured">
+                        <div class="popular">MOST POPULAR</div>
+                        <h3>Premium Monthly</h3>
+                        <div class="price">$9.99<span>/mo</span></div>
+                        <ul>
+                            <li>✓ Unlimited Likes</li>
+                            <li>✓ Unlimited Messages</li>
+                            <li>✓ See Who Liked You (unblurred)</li>
+                            <li>✓ Premium Verified Badge</li>
+                            <li>✓ 1 ad per day (vs 2)</li>
+                            <li>✓ Priority Support</li>
+                        </ul>
+                        <button class="btn-primary" onclick="startCheckout()">Upgrade Now — ID Verification Required</button>
+                        <p class="secure-note">🔒 Secure checkout • Cancel anytime</p>
+                    </div>
+                </div>
+
+                <div class="comparison">
+                    <h3>Free vs Premium</h3>
+                    <table>
+                        <tr><th>Feature</th><th>Free</th><th>Premium</th></tr>
+                        <tr><td>Daily Likes</td><td>10</td><td>Unlimited</td></tr>
+                        <tr><td>Daily Messages</td><td>2</td><td>Unlimited</td></tr>
+                        <tr><td>See Who Liked You</td><td>Blurred</td><td>Clear</td></tr>
+                        <tr><td>Video Ads</td><td>2/day</td><td>1/day</td></tr>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- AUTH PAGE -->
+        <section id="page-auth" class="page">
+            <div class="auth-container">
+                <div class="auth-card">
+                    <div class="auth-tabs">
+                        <button class="auth-tab active" onclick="switchAuth('signup')">Sign Up</button>
+                        <button class="auth-tab" onclick="switchAuth('login')">Login</button>
+                    </div>
+                    
+                    <div id="signupForm" class="auth-form">
+                        <h2>Create your account</h2>
+                        <p class="auth-subtitle">Email verification required</p>
+                        <form onsubmit="handleSignup(event)">
+                            <input type="text" placeholder="Full Name" required id="suName">
+                            <input type="email" placeholder="Email address" required id="suEmail">
+                            <input type="password" placeholder="Password (8+ characters)" required minlength="8" id="suPass">
+                            <div class="form-row">
+                                <input type="number" placeholder="Age" min="18" max="99" required id="suAge">
+                                <select required id="suState">
+                                    <option value="">State</option>
+                                    <option>California</option><option>Florida</option><option>New York</option>
+                                    <option>Texas</option><option>Illinois</option><option>Pennsylvania</option>
+                                    <option>Ohio</option><option>Georgia</option><option>North Carolina</option>
+                                </select>
+                            </div>
+                            <input type="text" placeholder="City" required id="suCity">
+                            <button type="submit" class="btn-primary full">Create Account</button>
+                        </form>
+                        <p class="legal-text">By signing up, you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a></p>
+                    </div>
+                    
+                    <div id="loginForm" class="auth-form" style="display:none">
+                        <h2>Welcome back</h2>
+                        <form onsubmit="handleLogin(event)">
+                            <input type="email" placeholder="Email address" required id="liEmail">
+                            <input type="password" placeholder="Password" required id="liPass">
+                            <button type="submit" class="btn-primary full">Login</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-brand">
+                <div class="logo"><img src="assets/logo.svg" height="24"><span>hotmeet</span></div>
+                <p>Made in the USA • © 2025 hotmeet Inc.</p>
+            </div>
+            <div class="footer-links">
+                <a href="terms.html">Terms of Service</a>
+                <a href="privacy.html">Privacy Policy</a>
+                <a href="contact.html">Contact</a>
+                <a href="#">Safety Tips</a>
+                <a href="#">Community Guidelines</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Modals -->
+    <div id="verifyModal" class="modal">
+        <div class="modal-content">
+            <h3>Verify Your Email</h3>
+            <p>We sent a 6-digit code to <strong id="verifyEmail"></strong></p>
+            <p class="dev-note">Demo: Your code is <strong id="demoCode"></strong></p>
+            <input type="text" id="verifyCode" placeholder="Enter code" maxlength="6">
+            <button class="btn-primary full" onclick="verifyEmail()">Verify Account</button>
+        </div>
+    </div>
+
+    <div id="premiumModal" class="modal">
+        <div class="modal-content premium-modal">
+            <button class="modal-close" onclick="closeModal('premiumModal')">✕</button>
+            <div class="premium-icon">✨</div>
+            <h3>Unlock Unlimited Sparks</h3>
+            <p id="premiumReason">You've used all your free likes today</p>
+            <div class="premium-features">
+                <div>✓ Unlimited likes & messages</div>
+                <div>✓ See who liked you clearly</div>
+                <div>✓ Premium verified badge</div>
+            </div>
+            <button class="btn-primary full" onclick="navigate('premium'); closeModal('premiumModal')">Upgrade for $9.99/mo</button>
+            <p class="small">Profile ID verification required after payment</p>
+        </div>
+    </div>
+
+    <div id="adModal" class="modal">
+        <div class="modal-content ad-modal">
+            <p>Advertisement • Premium users see 50% fewer ads</p>
+            <div class="ad-player">
+                <div class="ad-content">Your video ad would play here</div>
+                <div class="ad-timer" id="adTimer">5</div>
+            </div>
+            <button id="skipAd" disabled>Skip in 5s</button>
+        </div>
+    </div>
+
+    <script src="js/db.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
